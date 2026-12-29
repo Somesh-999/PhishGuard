@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="hero-copy reveal">
+    <p class="eyebrow"><span class="dot"></span> Explainable phishing analysis</p>
+    <h1>Read the link <em>before</em> it reads you.</h1>
+    <p class="lede">Paste a web address, SMS or email. See which warning signs it carries — and exactly why they matter.</p>
+
+    <form method="post" class="console" id="scan-form" autocomplete="off">
+      <div class="console-head">
+        <span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span>
+        <label for="text" class="mono">scan.input</label>
+      </div>
+      <textarea id="text" name="url" rows="4" required maxlength="5000"
+        aria-label="Link or message" spellcheck="false"
+        placeholder="Paste a suspicious link, SMS or email…">{{ url }}</textarea>
+      <div class="row">
+        <label class="switch">
+          <input type="checkbox" name="live" {% if request.form.get('live') or request.method == 'GET' %}checked{% endif %}>
+          <span class="track" aria-hidden="true"></span>
+          <span>Live DNS &amp; TLS checks</span>
+        </label>
+        <div class="actions">
+          <button type="button" class="ghost" id="paste-btn">Paste</button>
+          <button type="submit" class="primary magnetic">Scan now <span aria-hidden="true">→</span></button>
+        </div>
+      </div>
+    </form>
+
+    <div class="tools" role="group" aria-label="Samples">
+      <button type="button" data-sample="URGENT: your KYC expires today. Verify at http://paypa1-secure.xyz/login or be blocked.">Bank scam sample</button>
+      <button type="button" data-sample="https://www.google.com">Safe link sample</button>
+      <button type="button" data-sample="Click to claim your refund: https://amaz0n-reward.top/claim">Reward scam sample</button>
+      <button type="button" data-sample="">Clear</button>
+    </div>
+  </div>
+
+  <aside class="panel tilt reveal" aria-labelledby="anatomy-title">
+    <h2 id="anatomy-title">Anatomy of a phishing link</h2>
+    <p class="muted">Select any part of the URL to see what it tells you.</p>
+
+    <div class="url mono" role="group" aria-label="Interactive URL example" data-anatomy>
+      <button type="button" data-sev="warn"
+        data-tip="http:// is not encrypted. Anything typed after it — passwords, OTPs, card numbers — travels in clear text.">http://</button><button type="button" data-sev="warn"
+        data-tip="This is a subdomain, not the owner. Anyone can buy any subdomain of any name they control, so a famous brand here means nothing.">paypal.secure.</button><button type="button" data-sev="bad"
+        data-tip="This is the real registrable domain — the part that actually decides who owns the site. It is NOT PayPal. Read this part first, always.">account-check.xyz</button><button type="button" data-sev="warn"
+        data-tip="A port like :8080 is unusual for a public website. Legitimate services almost always use default 80 (http) or 443 (https).">:8080</button><button type="button" data-sev="warn"
+        data-tip="The path is a lie. /verify, /login, /account — any site can put these words in the path without owning the brand.">/verify/login</button><button type="button" data-sev="warn"
+        data-tip="Query strings carry data to the server. Phishers hide victim IDs, tokens and tracking params here — and they often end up in logs.">?id=8842</button><button type="button" data-sev="neutral"
+        data-tip="A #fragment is never sent to the server. It only moves the browser. Attackers use it to look like the link has a section anchor.">#confirm</button>
+    </div>
+
+    <p id="tip" class="tip" aria-live="polite">
+      Start with the highlighted <b>registrable domain</b> — the last two labels before the first single slash. Everything else is decoration.
+    </p>
+
+    <details class="mini">
+      <summary>How to verify a link safely</summary>
+      <ol>
+        <li>Read the <b>registrable domain</b> (e.g. <code>paypal.com</code>) — not the subdomain, not the path.</li>
+        <li>Type the domain into your address bar yourself instead of clicking.</li>
+        <li>HTTPS alone proves encryption, not identity. A phishing site can have a valid certificate.</li>
+        <li>When in doubt, open the official app and check there.</li>
+      </ol>
+    </details>
+
+    <div class="orbit" aria-hidden="true"><span></span><span></span><span></span></div>
+  </aside>
+</section>
+
+{% if error %}<div class="banner error" role="alert">{{ error }}</div>{% endif %}
+
+{% if result %}
+<section class="verdict {{ result.level }} reveal" aria-live="polite">
+  <div class="dial" style="--p:{{ result.score }}" aria-label="Risk score {{ result.score }} out of 100">
+    <span>{{ result.score }}</span>
+  </div>
+  <div class="verdict-body">
+    <p class="eyebrow"><span class="dot"></span> Verdict</p>
+    <h2>{{ result.verdict }}</h2>
+    <p>{% if result.level == 'low' %}No strong warning signs. Still confirm the sender.{% else %}Don’t open the link or share an OTP or password. In India, report fraud at cybercrime.gov.in or call 1930.{% endif %}</p>
+    {% if result.cues %}<div class="chips">{% for c in result.cues %}<span>{{ c }}</span>{% endfor %}</div>{% endif %}
+  </div>
+</section>
+
+<section class="results" aria-label="Link-by-link breakdown">
+  <h2 class="section-title reveal">Breakdown</h2>
+  {% for r in result.links %}
+  <details class="link tilt {{ r.level }} reveal" {% if loop.first %}open{% endif %}>
+    <summary>
+      <span class="badge {{ r.level }}">{{ r.score }}</span>
+      <span class="domain">{{ r.domain }}</span>
+      <span class="verdict-mini">{{ r.verdict }}</span>
+    </summary>
+    <div class="link-body">
+      <p class="mono url-line">{{ r.url }}</p>
+      <ul>
+        {% for f in r.findings %}
+        <li><span class="msg">{{ f.message }}</span><b class="pts">+{{ f.points }}</b></li>
+        {% else %}
+        <li class="ok">No warning signs found.</li>
+        {% endfor %}
+      </ul>
+      {% if r.facts %}
+      <div class="facts">{% for x in r.facts %}<p>{{ x }}</p>{% endfor %}</div>
+      {% endif %}
+    </div>
+  </details>
+  {% else %}
+  <p class="banner">No links found, so only the wording was checked.</p>
+  {% endfor %}
+  {% if result.skipped %}<p class="muted">{{ result.skipped }} more links were not scanned.</p>{% endif %}
+</section>
+{% endif %}
+
+<section class="scale" aria-label="Risk scale">
+  <div class="low reveal"><b>0–29 · Low risk</b><span>Few warning signs. Not a guarantee of safety.</span></div>
+  <div class="suspicious reveal"><b>30–59 · Suspicious</b><span>Verify through the official app or website.</span></div>
+  <div class="high reveal"><b>60–100 · High risk</b><span>Do not open it or share any details.</span></div>
+</section>
+
+<script>
+const box = document.getElementById("text");
+document.querySelectorAll("[data-sample]").forEach(b => b.addEventListener("click", () => {
+  box.value = b.dataset.sample;
+  box.focus();
+  box.dispatchEvent(new Event("input"));
+}));
+document.getElementById("paste-btn")?.addEventListener("click", async () => {
+  try {
+    box.value = await navigator.clipboard.readText();
+    box.focus();
+    box.dispatchEvent(new Event("input"));
+  } catch { box.focus(); }
+});
+box.addEventListener("keydown", e => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) box.form.requestSubmit();
+});
+</script>
+{% endblock %}

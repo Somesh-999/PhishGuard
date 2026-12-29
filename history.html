@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="dash-head reveal">
+  <div class="dash-head-copy">
+    <p class="eyebrow"><span class="dot"></span> Threat dashboard</p>
+    <h1>Your scan history</h1>
+    <p class="lede">A local, single-user record. Query strings are stripped before saving.</p>
+  </div>
+  <button type="button" class="theme-btn theme-btn-lg" data-theme-toggle aria-label="Toggle light or dark theme" aria-pressed="false" title="Toggle theme">
+    <span class="theme-icon" aria-hidden="true"></span>
+    <span class="theme-label">Theme</span>
+  </button>
+</section>
+
+<section class="stats" aria-label="Summary">
+  {% for v in ["High risk", "Suspicious", "Low risk"] %}
+  <div class="stat {{ v.split()[0]|lower }} reveal" style="--delay:{{ loop.index0 * 60 }}ms">
+    <b data-count="{{ stats.get(v, 0) }}">{{ stats.get(v, 0) }}</b>
+    <span>{{ v }}</span>
+  </div>
+  {% endfor %}
+</section>
+
+<div class="dash-actions reveal">
+  <a class="button" href="{{ url_for('export') }}">↓ Download CSV report</a>
+  <a class="button ghost" href="{{ url_for('index') }}">← Back to scanner</a>
+</div>
+
+{% if scans %}
+<div class="scroll reveal">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Address</th>
+        <th scope="col">Verdict</th>
+        <th scope="col">Score</th>
+        <th scope="col">Checked (UTC)</th>
+        <th scope="col" class="col-actions"><span class="sr-only">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for s in scans %}
+      <tr data-row-id="{{ s.id }}">
+        <td class="mono url-cell">{{ s.url }}</td>
+        <td><span class="pill {{ s.verdict.split()[0]|lower }}">{{ s.verdict }}</span></td>
+        <td><b>{{ s.score }}</b></td>
+        <td class="muted">{{ s.created }}</td>
+        <td class="col-actions">
+          <form method="post" action="{{ url_for('delete_scan', scan_id=s.id) }}"
+                class="row-delete" data-row-delete
+                onsubmit="return confirm('Remove this entry?')">
+            <input type="hidden" name="csrf" value="{{ session.csrf }}">
+            <button type="submit" class="icon-btn danger-btn" aria-label="Delete scan of {{ s.url }}" title="Delete this row">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/>
+              </svg>
+            </button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<form method="post" class="danger" onsubmit="return confirm('Delete all scan history?')">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <button type="submit" class="ghost danger-btn">Clear history</button>
+</form>
+{% else %}
+<div class="empty reveal">
+  <p>No scans yet.</p>
+  <a class="button" href="{{ url_for('index') }}">Check your first link →</a>
+</div>
+{% endif %}
+{% endblock %}
